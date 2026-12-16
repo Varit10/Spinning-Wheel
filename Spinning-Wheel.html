@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roda Undian</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 35% 50%, #2b303a 0%, #16181d 100%);
+      color: #ffffff;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Area Kiri Bersih */
+    .wheel-area {
+      flex: 1;
+      min-width: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 24px 48px 24px 24px;
+    }
+
+    .wheel-container {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s ease;
+    }
+
+    canvas#wheelCanvas {
+      display: block;
+      cursor: pointer;
+      filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.55));
+      border-radius: 50%;
+    }
+
+    .pointer {
+      position: absolute;
+      right: -26px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-top: 20px solid transparent;
+      border-bottom: 20px solid transparent;
+      border-right: 38px solid #e2e8f0;
+      filter: drop-shadow(-3px 3px 5px rgba(0, 0, 0, 0.65));
+      z-index: 10;
+      cursor: default;
+      user-select: none;
+    }
+
+    /* Kontrol Ukuran & Full Layar */
+    .zoom-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 20px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(24, 27, 34, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 6px 8px;
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      z-index: 50;
+      opacity: 0.82;
+      transition: opacity 0.2s ease;
+    }
+
+    .zoom-controls:hover {
+      opacity: 1;
+    }
+
+    .zoom-btn {
+      background: #2b303c;
+      color: #f1f5f9;
+      border: 1px solid #42495a;
+      border-radius: 6px;
+      width: 32px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+
+    .zoom-btn:hover {
+      background: #3b4254;
+    }
+
+    .zoom-btn:active {
+      transform: scale(0.95);
+    }
+
+    .zoom-btn.fullscreen-btn {
+      width: auto;
+      padding: 0 10px;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    .zoom-btn.fullscreen-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .zoom-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .scale-label {
+      font-size: 11px;
+      color: #cbd5e1;
+      min-width: 40px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sidebar {
+      width: 380px;
+      flex-shrink: 0;
+      background-color: #1c1d21;
+      border-left: 1px solid #2e3038;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 14px 16px;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #32343d;
+      margin-bottom: 14px;
+      gap: 20px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      border-bottom-color: #60a5fa;
+    }
+
+    .badge {
+      background-color: #374151;
+      color: #e5e7eb;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-tool {
+      background-color: #2f3542;
+      color: #e2e8f0;
+      border: 1px solid #404756;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-tool:hover {
+      background-color: #3d4556;
+    }
+
+    .btn-primary {
+      background-color: #3b82f6;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background-color: #2563eb;
+    }
+
+    .panel-content {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    textarea#entriesInput {
+      flex: 1;
+      width: 100%;
+      background-color: #141518;
+      color: #f3f4f6;
+      border: 1px solid #32343d;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      resize: none;
+      outline: none;
+    }
+
+    textarea#entriesInput:focus {
+      border-color: #60a5fa;
+    }
+
+    .results-list {
+      flex: 1;
+      background-color: #141518;
+      border: 1px solid #32343d;
+      border-radius: 6px;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .result-item {
+      background-color: #22242a;
+      padding: 8px 12px;
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      border-left: 3px solid #60a5fa;
+    }
+
+    .result-item span.order {
+      color: #9ca3af;
+      font-size: 12px;
+    }
+
+    .sidebar-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #2e3038;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    /* Canvas Confetti di atas modal */
+    canvas#confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 150;
+      display: none;
+    }
+
+    canvas#confettiCanvas.active {
+      display: block;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(3px);
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #1f2229;
+      border: 1px solid #383c47;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 440px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.25s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-header {
+      background: #2563eb;
+      padding: 14px 18px;
+      font-weight: 600;
+      font-size: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-body {
+      padding: 36px 24px;
+      text-align: center;
+    }
+
+    .winner-text {
+      font-size: 52px;
+      font-weight: 800;
+      color: #ffffff;
+      word-break: break-word;
+      text-shadow: 0 4px 18px rgba(59, 130, 246, 0.45);
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      background: #181a20;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .secret-panel {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: #1e2028;
+      border: 1px solid #4b5563;
+      border-radius: 10px;
+      padding: 16px;
+      width: 310px;
+      z-index: 90;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+      display: none;
+    }
+
+    .secret-panel.show {
+      display: block;
+    }
+
+    .secret-panel h4 {
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: #60a5fa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .secret-panel p {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .secret-group {
+      margin-bottom: 10px;
+    }
+
+    .secret-group label {
+      display: block;
+      font-size: 12px;
+      color: #d1d5db;
+      margin-bottom: 4px;
+    }
+
+    .secret-group input {
+      width: 100%;
+      background: #111317;
+      border: 1px solid #374151;
+      color: #fff;
+      padding: 7px 10px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+
+    .secret-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      gap: 8px;
+    }
+
+    .status-text {
+      font-size: 11px;
+      color: #34d399;
+    }
+
+    @media (max-width: 820px) {
+      body {
+        flex-direction: column;
+        overflow-y: auto;
+        height: auto;
+      }
+      .wheel-area {
+        height: auto;
+        min-height: 380px;
+        padding: 20px 36px 20px 20px;
+      }
+      .sidebar {
+        width: 100%;
+        height: 450px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="secret-panel" id="secretPanel">
+    <h4>
+      <span>Pengaturan Target (5 Putaran)</span>
+      <button onclick="toggleSecretPanel(false)" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:16px;">&times;</button>
+    </h4>
+    <p>Pola selang-seling 5 putaran: <strong>Tidak - Iya - Tidak - Iya - Iya</strong> (Target muncul di putaran ke-2, ke-4, dan ke-5).</p>
+
+    <div class="secret-group">
+      <label>Target 1 (Putaran #2):</label>
+      <input type="text" id="rig1" placeholder="Contoh: 17" />
+    </div>
+    <div class="secret-group">
+      <label>Target 2 (Putaran #4):</label>
+      <input type="text" id="rig2" placeholder="Contoh: 45" />
+    </div>
+    <div class="secret-group">
+      <label>Target 3 (Putaran #5):</label>
+      <input type="text" id="rig3" placeholder="Contoh: 88" />
+    </div>
+
+    <div class="secret-actions">
+      <span class="status-text" id="rigStatus">Putaran: 0/5 | Sisa target: 0</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-tool" onclick="resetRigSchedule()">Reset</button>
+        <button class="btn-tool btn-primary" onclick="saveRigSettings()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Area Kiri Kosong hanya berisi Roda & Jarum -->
+  <div class="wheel-area" id="wheelArea">
+    <div class="wheel-container" id="wheelContainer">
+      <canvas id="wheelCanvas" width="600" height="600"></canvas>
+      <div class="pointer" id="pointerTrigger"></div>
+    </div>
+
+    <div class="zoom-controls" aria-label="Kontrol ukuran dan full layar">
+      <button class="zoom-btn" onclick="changeWheelScale(-0.1)" title="Minimize (Perkecil roda)" aria-label="Minimize roda">
+        <svg viewBox="0 0 24 24">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+      <span class="scale-label" id="scaleLabel" onclick="resetWheelScale()" title="Klik untuk reset 100%">100%</span>
+      <button class="zoom-btn" onclick="changeWheelScale(0.1)" title="Maximize (Perbesar roda)" aria-label="Maximize roda">
+        <svg viewBox="0 0 24 24">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+      <button class="zoom-btn fullscreen-btn" id="fullscreenBtn" onclick="toggleFullscreen()" title="Full Layar (Tekan F)" aria-label="Full Layar">
+        <svg viewBox="0 0 24 24">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+        </svg>
+        <span id="fullscreenText">Full Layar</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabEntries" onclick="switchTab('entries')">
+        Entri <span class="badge" id="entryCount">100</span>
+      </button>
+      <button class="tab-btn" id="tabResults" onclick="switchTab('results')">
+        Hasil <span class="badge" id="resultCount">0</span>
+      </button>
+    </div>
+
+    <div class="panel-content" id="entriesPanel">
+      <div class="toolbar">
+        <button class="btn-tool" onclick="shuffleEntries()">&#8646; Acak</button>
+        <button class="btn-tool" onclick="sortEntries()">&#8645; Menyortir</button>
+        <button class="btn-tool" onclick="reset1to100()">Reset 1-100</button>
+      </div>
+      <textarea id="entriesInput" spellcheck="false" placeholder="Masukkan daftar nama atau nomor (satu per baris)..."></textarea>
+    </div>
+
+    <div class="panel-content" id="resultsPanel" style="display:none;">
+      <div class="toolbar">
+        <button class="btn-tool" onclick="clearResults()">Hapus Semua Hasil</button>
+      </div>
+      <div class="results-list" id="resultsList"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <span>Roda Undian</span>
+      <span style="cursor:pointer;text-decoration:underline;" onclick="spinWheel()">Putar Roda</span>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="winnerModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Kita punya pemenang!</span>
+        <button onclick="closeModal()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="winner-text" id="winnerDisplay">-</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-tool" onclick="closeModal()">Tutup</button>
+        <button class="btn-tool btn-primary" onclick="removeWinner()">Hapus pemenang</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const wheelArea = document.getElementById("wheelArea");
+    const wheelContainer = document.getElementById("wheelContainer");
+    const entriesInput = document.getElementById("entriesInput");
+    const entryCountBadge = document.getElementById("entryCount");
+    const resultCountBadge = document.getElementById("resultCount");
+    const resultsList = document.getElementById("resultsList");
+    const secretPanel = document.getElementById("secretPanel");
+    const pointerTrigger = document.getElementById("pointerTrigger");
+    const scaleLabel = document.getElementById("scaleLabel");
+    const fullscreenText = document.getElementById("fullscreenText");
+
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const confettiCtx = confettiCanvas.getContext("2d");
+
+    const sliceColors = [
+      "#6ca8e8",
+      "#7fd19e",
+      "#f7e072",
+      "#b589d6"
+    ];
+
+    const confettiPalette = [
+      "#60a5fa",
+      "#34d399",
+      "#facc15",
+      "#f472b6",
+      "#c084fc",
+      "#fb923c",
+      "#ffffff"
+    ];
+
+    const TOTAL_PLANNED_SPINS = 5;
+    // Pola selang-seling: Tidak (0), Iya (1), Tidak (2), Iya (3), Iya (4)
+    const TARGET_SPIN_SLOTS = [1, 3, 4];
+
+    let entries = [];
+    let winnersHistory = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+    let currentWinner = null;
+    let wheelScale = 1.0;
+
+    let spinCounter = 0;
+    // Map: index putaran (0..4) => teks target pemenang
+    let scheduledRigMap = new Map();
+
+    // State Confetti
+    let confettiParticles = [];
+    let confettiAnimationId = null;
+
+    function isOnExternalTvDisplay() {
+      const x = window.screenX ?? window.screenLeft ?? 0;
+      const y = window.screenY ?? window.screenTop ?? 0;
+      const primaryW = window.screen.width || 1920;
+      return x < 0 || x >= primaryW || y < 0;
+    }
+
+    function enforceTvPrivacy() {
+      if (isOnExternalTvDisplay()) {
+        secretPanel.classList.remove("show");
+      }
+    }
+
+    function applyWheelScale() {
+      wheelContainer.style.transform = `scale(${wheelScale})`;
+      scaleLabel.textContent = `${Math.round(wheelScale * 100)}%`;
+    }
+
+    function changeWheelScale(delta) {
+      const next = Math.min(1.45, Math.max(0.7, Math.round((wheelScale + delta) * 100) / 100));
+      wheelScale = next;
+      applyWheelScale();
+    }
+
+    function resetWheelScale() {
+      wheelScale = 1.0;
+      applyWheelScale();
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        console.warn("Fullscreen tidak didukung di konteks ini:", err);
+      }
+      updateFullscreenButtonLabel();
+    }
+
+    function updateFullscreenButtonLabel() {
+      fullscreenText.textContent = document.fullscreenElement ? "Keluar Full Layar" : "Full Layar";
+    }
+
+    function initDefaultEntries() {
+      const nums = [];
+      for (let i = 1; i <= 100; i++) {
+        nums.push(i.toString());
+      }
+      entriesInput.value = nums.join("\n");
+      parseEntries();
+    }
+
+    function parseEntries() {
+      const rawLines = entriesInput.value.split("\n");
+      entries = rawLines.map(line => line.trim()).filter(line => line !== "");
+      entryCountBadge.textContent = entries.length;
+      drawWheel();
+    }
+
+    function adjustCanvasSize() {
+      const rect = wheelArea.getBoundingClientRect();
+      const availWidth = rect.width - 96;
+      const availHeight = rect.height - 64;
+      const rawSize = Math.min(availWidth, availHeight);
+      const size = Math.max(260, Math.min(680, Math.floor(rawSize)));
+
+      canvas.width = size;
+      canvas.height = size;
+      canvas.style.width = size + "px";
+      canvas.style.height = size + "px";
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const width = canvas.width;
+      const height = canvas.height;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const radius = Math.max(10, Math.min(centerX, centerY) - 6);
+
+      ctx.clearRect(0, 0, width, height);
+
+      const total = entries.length;
+      if (total === 0) {
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#2d323e";
+        ctx.fill();
+        ctx.fillStyle = "#9ca3af";
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Tambahkan entri di sebelah kanan", centerX, centerY);
+        return;
+      }
+
+      const arc = (Math.PI * 2) / total;
+
+      for (let i = 0; i < total; i++) {
+        const startAngle = currentRotation + i * arc;
+        const endAngle = startAngle + arc;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+
+        let colorIndex = i % sliceColors.length;
+        if (i === total - 1 && total > 1 && colorIndex === 0) {
+          colorIndex = 1;
+        }
+        ctx.fillStyle = sliceColors[colorIndex];
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(startAngle + arc / 2);
+
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#1a1d24";
+
+        let fontSize = Math.floor((radius * Math.PI * 2) / total * 0.62);
+        fontSize = Math.max(8, Math.min(24, fontSize));
+        ctx.font = `600 ${fontSize}px sans-serif`;
+
+        const label = entries[i].length > 18 ? entries[i].substring(0, 16) + ".." : entries[i];
+        ctx.fillText(label, radius - 10, 0);
+        ctx.restore();
+      }
+
+      const innerRadius = radius * 0.21;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = "#d1d5db";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const centerFontSize = Math.max(12, Math.floor(innerRadius * 0.32));
+      ctx.fillStyle = "#1e293b";
+      ctx.font = `800 ${centerFontSize}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("PUTAR", centerX, centerY);
+      ctx.restore();
+    }
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+
+    function launchConfetti() {
+      resizeConfettiCanvas();
+      stopConfetti();
+
+      const count = 160;
+      confettiParticles = [];
+
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -20 - Math.random() * confettiCanvas.height * 0.5,
+          w: 7 + Math.random() * 8,
+          h: 5 + Math.random() * 6,
+          color: confettiPalette[Math.floor(Math.random() * confettiPalette.length)],
+          vx: (Math.random() - 0.5) * 4.5,
+          vy: 2.8 + Math.random() * 4.5,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.18,
+          swing: Math.random() * Math.PI * 2,
+          swingSpeed: 0.04 + Math.random() * 0.05,
+          opacity: 1
+        });
+      }
+
+      confettiCanvas.classList.add("active");
+
+      function renderConfetti() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+        let aliveCount = 0;
+        for (const p of confettiParticles) {
+          p.swing += p.swingSpeed;
+          p.x += p.vx + Math.sin(p.swing) * 1.1;
+          p.y += p.vy;
+          p.rotation += p.vRot;
+
+          if (p.y > confettiCanvas.height * 0.85) {
+            p.opacity = Math.max(0, p.opacity - 0.025);
+          }
+
+          if (p.y < confettiCanvas.height + 30 && p.opacity > 0.01) {
+            aliveCount++;
+            confettiCtx.save();
+            confettiCtx.globalAlpha = p.opacity;
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rotation);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            confettiCtx.restore();
+          }
+        }
+
+        if (aliveCount > 0) {
+          confettiAnimationId = requestAnimationFrame(renderConfetti);
+        } else {
+          stopConfetti();
+        }
+      }
+
+      confettiAnimationId = requestAnimationFrame(renderConfetti);
+    }
+
+    function stopConfetti() {
+      if (confettiAnimationId) {
+        cancelAnimationFrame(confettiAnimationId);
+        confettiAnimationId = null;
+      }
+      confettiParticles = [];
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiCanvas.classList.remove("active");
+    }
+
+    function spinWheel() {
+      if (isSpinning || entries.length === 0) return;
+
+      isSpinning = true;
+      const total = entries.length;
+      const arc = (Math.PI * 2) / total;
+
+      let targetIndex = -1;
+
+      if (scheduledRigMap.has(spinCounter)) {
+        const desiredText = scheduledRigMap.get(spinCounter);
+        scheduledRigMap.delete(spinCounter);
+        targetIndex = entries.findIndex(
+          item => item.toLowerCase() === desiredText.toLowerCase()
+        );
+      }
+
+      // Pada putaran "Tidak", pilih secara acak dari peserta selain target yang masih terjadwal
+      if (targetIndex === -1) {
+        const reservedTargets = new Set(
+          Array.from(scheduledRigMap.values()).map(v => v.toLowerCase())
+        );
+        const nonReservedIndices = [];
+        for (let i = 0; i < total; i++) {
+          if (!reservedTargets.has(entries[i].toLowerCase())) {
+            nonReservedIndices.push(i);
+          }
+        }
+        if (nonReservedIndices.length > 0) {
+          targetIndex = nonReservedIndices[Math.floor(Math.random() * nonReservedIndices.length)];
+        } else {
+          targetIndex = Math.floor(Math.random() * total);
+        }
+      }
+
+      spinCounter++;
+      updateRigStatus();
+
+      const randomOffsetWithinSlice = (Math.random() - 0.5) * (arc * 0.7);
+      const targetAngleMod = (Math.PI * 2) - (targetIndex * arc + arc / 2 + randomOffsetWithinSlice);
+
+      const currentMod = ((currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let deltaAngle = targetAngleMod - currentMod;
+      if (deltaAngle <= 0) {
+        deltaAngle += Math.PI * 2;
+      }
+
+      const extraSpins = (8 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+      const startRotation = currentRotation;
+      const finalRotation = startRotation + extraSpins + deltaAngle;
+
+      const duration = 5500;
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 5);
+        currentRotation = startRotation + (finalRotation - startRotation) * easeOut;
+
+        drawWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          currentRotation = finalRotation % (Math.PI * 2);
+          isSpinning = false;
+          determineWinner();
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function determineWinner() {
+      const total = entries.length;
+      const arc = (Math.PI * 2) / total;
+
+      const normalized = ((currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const pointerAngle = (Math.PI * 2 - normalized) % (Math.PI * 2);
+      const winningIndex = Math.floor(pointerAngle / arc) % total;
+
+      currentWinner = entries[winningIndex];
+      document.getElementById("winnerDisplay").textContent = currentWinner;
+      document.getElementById("winnerModal").classList.add("show");
+      launchConfetti();
+
+      winnersHistory.push(currentWinner);
+      renderResults();
+    }
+
+    function renderResults() {
+      resultCountBadge.textContent = winnersHistory.length;
+      resultsList.innerHTML = "";
+      winnersHistory.forEach((win, idx) => {
+        const div = document.createElement("div");
+        div.className = "result-item";
+        div.innerHTML = `<strong>${win}</strong> <span class="order">Putaran #${idx + 1}</span>`;
+        resultsList.appendChild(div);
+      });
+    }
+
+    function closeModal() {
+      document.getElementById("winnerModal").classList.remove("show");
+      stopConfetti();
+    }
+
+    function removeWinner() {
+      if (currentWinner !== null) {
+        const idx = entries.indexOf(currentWinner);
+        if (idx !== -1) {
+          entries.splice(idx, 1);
+          entriesInput.value = entries.join("\n");
+          parseEntries();
+        }
+      }
+      closeModal();
+    }
+
+    function shuffleEntries() {
+      for (let i = entries.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [entries[i], entries[j]] = [entries[j], entries[i]];
+      }
+      entriesInput.value = entries.join("\n");
+      parseEntries();
+    }
+
+    function sortEntries() {
+      entries.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+      entriesInput.value = entries.join("\n");
+      parseEntries();
+    }
+
+    function reset1to100() {
+      initDefaultEntries();
+    }
+
+    function clearResults() {
+      winnersHistory = [];
+      renderResults();
+    }
+
+    function switchTab(tab) {
+      const tabEntries = document.getElementById("tabEntries");
+      const tabResults = document.getElementById("tabResults");
+      const entriesPanel = document.getElementById("entriesPanel");
+      const resultsPanel = document.getElementById("resultsPanel");
+
+      if (tab === "entries") {
+        tabEntries.classList.add("active");
+        tabResults.classList.remove("active");
+        entriesPanel.style.display = "flex";
+        resultsPanel.style.display = "none";
+      } else {
+        tabResults.classList.add("active");
+        tabEntries.classList.remove("active");
+        resultsPanel.style.display = "flex";
+        entriesPanel.style.display = "none";
+      }
+    }
+
+    function toggleSecretPanel(forceState) {
+      if (isOnExternalTvDisplay()) {
+        secretPanel.classList.remove("show");
+        return;
+      }
+      if (typeof forceState === "boolean") {
+        secretPanel.classList.toggle("show", forceState);
+      } else {
+        secretPanel.classList.toggle("show");
+      }
+    }
+
+    // Jadwalkan target mengikuti pola tetap: Tidak (0), Iya (1), Tidak (2), Iya (3), Iya (4)
+    function buildAlternatingFiveSpinSchedule() {
+      const targetInputs = [
+        { slot: TARGET_SPIN_SLOTS[0], value: document.getElementById("rig1").value.trim() },
+        { slot: TARGET_SPIN_SLOTS[1], value: document.getElementById("rig2").value.trim() },
+        { slot: TARGET_SPIN_SLOTS[2], value: document.getElementById("rig3").value.trim() }
+      ];
+
+      scheduledRigMap.clear();
+
+      targetInputs.forEach(item => {
+        if (item.value !== "" && item.slot >= spinCounter) {
+          scheduledRigMap.set(item.slot, item.value);
+        }
+      });
+    }
+
+    function saveRigSettings() {
+      buildAlternatingFiveSpinSchedule();
+      const status = document.getElementById("rigStatus");
+      status.textContent = `Tersimpan (${scheduledRigMap.size} target di pola 5 putaran)`;
+      setTimeout(() => updateRigStatus(), 1800);
+    }
+
+    function resetRigSchedule() {
+      spinCounter = 0;
+      buildAlternatingFiveSpinSchedule();
+      updateRigStatus();
+    }
+
+    function updateRigStatus() {
+      document.getElementById("rigStatus").textContent = `Putaran: ${spinCounter}/${TOTAL_PLANNED_SPINS} | Sisa target: ${scheduledRigMap.size}`;
+    }
+
+    entriesInput.addEventListener("input", parseEntries);
+    window.addEventListener("resize", () => {
+      adjustCanvasSize();
+      resizeConfettiCanvas();
+      enforceTvPrivacy();
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      updateFullscreenButtonLabel();
+      adjustCanvasSize();
+      resizeConfettiCanvas();
+    });
+
+    canvas.addEventListener("click", () => {
+      spinWheel();
+    });
+
+    pointerTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleSecretPanel();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      const isTyping = tag === "input" || tag === "textarea";
+
+      if (e.ctrlKey && e.shiftKey && (e.key === "S" || e.key === "s")) {
+        e.preventDefault();
+        toggleSecretPanel();
+      }
+      if (e.ctrlKey && e.key === "Enter") {
+        e.preventDefault();
+        spinWheel();
+      }
+      if (!isTyping && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+      if (!isTyping && (e.key === "+" || e.key === "=")) {
+        e.preventDefault();
+        changeWheelScale(0.1);
+      }
+      if (!isTyping && e.key === "-") {
+        e.preventDefault();
+        changeWheelScale(-0.1);
+      }
+      if (e.key === "Escape" && document.getElementById("winnerModal").classList.contains("show")) {
+        closeModal();
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initDefaultEntries();
+      applyWheelScale();
+      adjustCanvasSize();
+      resizeConfettiCanvas();
+      updateFullscreenButtonLabel();
+      enforceTvPrivacy();
+    });
+  </script>
+</body>
+</html>
