@@ -288,7 +288,6 @@
       color: #9ca3af;
     }
 
-    /* Canvas Confetti di atas modal */
     canvas#confettiCanvas {
       position: fixed;
       inset: 0;
@@ -373,7 +372,8 @@
       border: 1px solid #4b5563;
       border-radius: 10px;
       padding: 16px;
-      width: 310px;
+      width: 320px;
+      max-width: calc(100vw - 40px);
       z-index: 90;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
       display: none;
@@ -422,10 +422,16 @@
 
     .secret-actions {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 12px;
+      flex-direction: column;
       gap: 8px;
+      margin-top: 12px;
+    }
+
+    .secret-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .status-text {
@@ -477,7 +483,8 @@
 
     <div class="secret-actions">
       <span class="status-text" id="rigStatus">Putaran: 0/5 | Sisa target: 0</span>
-      <div style="display:flex;gap:6px;">
+      <div class="secret-buttons">
+        <button class="btn-tool" onclick="syncFromCloud(true)">Sync</button>
         <button class="btn-tool" onclick="resetRigSchedule()">Reset</button>
         <button class="btn-tool btn-primary" onclick="saveRigSettings()">Simpan</button>
       </div>
@@ -570,6 +577,13 @@
   </div>
 
   <script>
+    // Konfigurasi Cloud Sync (JSONBin.io)
+    const CLOUD_CONFIG = {
+      enabled: true,
+      binId: "MASUKKAN_BIN_ID_ANDA",
+      apiKey: "MASUKKAN_X_MASTER_KEY_ANDA"
+    };
+
     const canvas = document.getElementById("wheelCanvas");
     const ctx = canvas.getContext("2d");
     const wheelArea = document.getElementById("wheelArea");
@@ -615,12 +629,20 @@
     let wheelScale = 1.0;
 
     let spinCounter = 0;
-    // Map: index putaran (0..4) => teks target pemenang
     let scheduledRigMap = new Map();
 
-    // State Confetti
     let confettiParticles = [];
     let confettiAnimationId = null;
+
+    function isCloudReady() {
+      return (
+        CLOUD_CONFIG.enabled &&
+        CLOUD_CONFIG.binId &&
+        CLOUD_CONFIG.apiKey &&
+        !CLOUD_CONFIG.binId.startsWith("MASUKKAN_") &&
+        !CLOUD_CONFIG.apiKey.startsWith("MASUKKAN_")
+      );
+    }
 
     function isOnExternalTvDisplay() {
       const x = window.screenX ?? window.screenLeft ?? 0;
@@ -860,8 +882,11 @@
       confettiCanvas.classList.remove("active");
     }
 
-    function spinWheel() {
+    async function spinWheel() {
       if (isSpinning || entries.length === 0) return;
+
+      // Tarik data terbaru dari cloud sebelum memutar agar sesuai perubahan di HP
+      await syncFromCloud(false);
 
       isSpinning = true;
       const total = entries.length;
@@ -877,7 +902,6 @@
         );
       }
 
-      // Pada putaran "Tidak", pilih secara acak dari peserta selain target yang masih terjadwal
       if (targetIndex === -1) {
         const reservedTargets = new Set(
           Array.from(scheduledRigMap.values()).map(v => v.toLowerCase())
@@ -897,6 +921,7 @@
 
       spinCounter++;
       updateRigStatus();
+      await pushToCloud(false);
 
       const randomOffsetWithinSlice = (Math.random() - 0.5) * (arc * 0.7);
       const targetAngleMod = (Math.PI * 2) - (targetIndex * arc + arc / 2 + randomOffsetWithinSlice);
@@ -1027,14 +1052,13 @@
         secretPanel.classList.remove("show");
         return;
       }
-      if (typeof forceState === "boolean") {
-        secretPanel.classList.toggle("show", forceState);
-      } else {
-        secretPanel.classList.toggle("show");
+      const nextState = typeof forceState === "boolean" ? forceState : !secretPanel.classList.contains("show");
+      secretPanel.classList.toggle("show", nextState);
+      if (nextState) {
+        syncFromCloud(false);
       }
     }
 
-    // Jadwalkan target mengikuti pola tetap: Tidak (0), Iya (1), Tidak (2), Iya (3), Iya (4)
     function buildAlternatingFiveSpinSchedule() {
       const targetInputs = [
         { slot: TARGET_SPIN_SLOTS[0], value: document.getElementById("rig1").value.trim() },
@@ -1051,17 +1075,90 @@
       });
     }
 
-    function saveRigSettings() {
-      buildAlternatingFiveSpinSchedule();
-      const status = document.getElementById("rigStatus");
-      status.textContent = `Tersimpan (${scheduledRigMap.size} target di pola 5 putaran)`;
-      setTimeout(() => updateRigStatus(), 1800);
+    async function pushToCloud(showFeedback = true) {
+      const statusEl = document.getElementById("rigStatus");
+      const payload = {
+        rig1: document.getElementById("rig1").value.trim(),
+        rig2: document.getElementById("rig2").value.trim(),
+        rig3: document.getElementById("rig3").value.trim(),
+        spinCounter: spinCounter
+      };
+
+      if (!isCloudReady()) {
+        if (showFeedback) {
+          statusEl.textContent = "Lokal saja (isi CLOUD_CONFIG untuk sync HP-PC)";
+        }
+        return;
+      }
+
+      try {
+        if (showFeedback) statusEl.textContent = "Menyimpan ke cloud...";
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_CONFIG.binId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Master-Key": CLOUD_CONFIG.apiKey
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (showFeedback) {
+          statusEl.textContent = "Tersimpan & tersinkron ke HP/PC";
+          setTimeout(() => updateRigStatus(), 1800);
+        }
+      } catch (err) {
+        console.error("Gagal simpan ke cloud:", err);
+        if (showFeedback) statusEl.textContent = "Gagal sync cloud";
+      }
     }
 
-    function resetRigSchedule() {
+    async function syncFromCloud(showFeedback = true) {
+      const statusEl = document.getElementById("rigStatus");
+      if (!isCloudReady()) {
+        updateRigStatus();
+        return;
+      }
+
+      try {
+        if (showFeedback) statusEl.textContent = "Mengambil data terbaru...";
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_CONFIG.binId}/latest`, {
+          headers: {
+            "X-Master-Key": CLOUD_CONFIG.apiKey
+          },
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const record = data.record || {};
+
+        document.getElementById("rig1").value = record.rig1 ?? "";
+        document.getElementById("rig2").value = record.rig2 ?? "";
+        document.getElementById("rig3").value = record.rig3 ?? "";
+        spinCounter = Number.isInteger(record.spinCounter) ? record.spinCounter : 0;
+
+        buildAlternatingFiveSpinSchedule();
+        updateRigStatus();
+        if (showFeedback) {
+          statusEl.textContent = "Data tersinkron dari cloud";
+          setTimeout(() => updateRigStatus(), 1600);
+        }
+      } catch (err) {
+        console.error("Gagal ambil data cloud:", err);
+        if (showFeedback) statusEl.textContent = "Gagal memuat dari cloud";
+      }
+    }
+
+    async function saveRigSettings() {
+      buildAlternatingFiveSpinSchedule();
+      updateRigStatus();
+      await pushToCloud(true);
+    }
+
+    async function resetRigSchedule() {
       spinCounter = 0;
       buildAlternatingFiveSpinSchedule();
       updateRigStatus();
+      await pushToCloud(true);
     }
 
     function updateRigStatus() {
@@ -1110,7 +1207,7 @@
         e.preventDefault();
         changeWheelScale(0.1);
       }
-      if (!isTyping && e.key === "-") {
+      if (!isTyping && (e.key === "-")) {
         e.preventDefault();
         changeWheelScale(-0.1);
       }
@@ -1119,13 +1216,14 @@
       }
     });
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       initDefaultEntries();
       applyWheelScale();
       adjustCanvasSize();
       resizeConfettiCanvas();
       updateFullscreenButtonLabel();
       enforceTvPrivacy();
+      await syncFromCloud(false);
     });
   </script>
 </body>
